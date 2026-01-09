@@ -28,7 +28,6 @@ class FMEE_Stack_Designer:
         Psat_water = psychrolib.GetSatVapPres(T_sol)
         
         # Activity coefficient (a_w) correlations based on mass fraction (X)
-        # Note: These are simplified fits for LiCl, CaCl2, and mixtures.
         if self.type == "LiCl": 
             activity = 1 - 0.54 * X - 1.5 * X**2
         elif self.type == "CaCl2": 
@@ -39,8 +38,8 @@ class FMEE_Stack_Designer:
         return Psat_water * activity
 
     def design_stack(self, m_dot_w_target, air_cfm, T_air_in, RH_air_in, 
-                     T_sol_in, X_sol, L_plate=0.20, W_plate=0.15, 
-                     h_gap_air=0.003, h_gap_liq=0.002):
+                     T_sol_in, X_sol, L_plate=0.12731, W_plate=0.0916, 
+                     h_gap_air=0.004, h_gap_liq=0.003):
         """
         Main simulation function.
         - m_dot_w_target: Target moisture removal rate [g/s]
@@ -54,16 +53,12 @@ class FMEE_Stack_Designer:
         
         # Calculate Mass Transfer Coefficient (k_m) using Sherwood Number (Sh)
         # Sh = 3.66 represents fully developed laminar flow between parallel plates.
-        # K_ov (Overall Coefficient) is dominated by the air-side boundary layer.
         Sh = 3.66
         k_m = (Sh * self.D_v) / (2 * h_gap_air) # [m/s]
         K_ov = k_m * self.rho_air               # [kg/(m^2·s)]
 
         # --- 2. THERMODYNAMIC DRIVING FORCE ---
-        # Calculate inlet humidity ratio (kg_w / kg_dry_air)
         W_air_in = psychrolib.GetHumRatioFromRelHum(T_air_in, RH_air_in, self.Patm)
-        
-        # Calculate solution surface humidity ratio based on desiccant concentration
         Pv_sol = self._get_sol_vapor_pressure(T_sol_in, X_sol)
         W_sol_equil = 0.622 * Pv_sol / (self.Patm - Pv_sol)
         
@@ -71,7 +66,6 @@ class FMEE_Stack_Designer:
         delta_W = W_air_in - W_sol_equil
         
         # Total Required Membrane Area [m^2]
-        # Area = m_dot / (K_ov * Delta_W)
         total_area_req = (m_dot_w_target / 1000) / (K_ov * delta_W)
 
         # --- 3. STACK GEOMETRY LOGIC ---
@@ -79,23 +73,26 @@ class FMEE_Stack_Designer:
         area_per_air_channel = 2 * (L_plate * W_plate)
         num_air_channels = math.ceil(total_area_req / area_per_air_channel)
         
-        # For a standard sandwich: Liquid channels = Air channels + 1
         num_liquid_channels = num_air_channels + 1
         num_membrane_sheets = 2 * num_air_channels
         
         # Total Physical Height of the active stack core [mm]
         stack_height = (num_air_channels * h_gap_air) + (num_liquid_channels * h_gap_liq)
         
-        # --- 4. FLUID DYNAMICS & PRESSURE DROP ---
+        # --- 4. FLUID DYNAMICS & REVISED PRESSURE DROP ---
         # Calculate air velocity through the channel gaps
         v_air = V_air_m3s / (num_air_channels * W_plate * h_gap_air)
         
         # Reynolds Number (Re) to verify laminar flow assumption
+        # Using 2 * h_gap_air as the Hydraulic Diameter for parallel plates
         Re = (self.rho_air * v_air * (2 * h_gap_air)) / self.mu_air
         
-        # Darcy Friction Factor (f) for parallel plates
-        # If Re < 2300, flow is laminar (f = 24/Re)
-        f = 24 / Re if Re < 2300 else 0.079 * Re**-0.25
+        # Darcy Friction Factor (f) logic for Laminar vs. Transition
+        if Re < 2300:
+            f = 24 / Re  # Theoretical laminar friction for parallel plates
+        else:
+            # Blasius Correlation: Better for smooth-walled turbulent flow 2300 < Re < 10^5
+            f = 0.316 * Re**-0.25 
         
         # Pressure drop [Pa] across the air channel length L
         dp = f * (L_plate / (2 * h_gap_air)) * (self.rho_air * v_air**2 / 2)
@@ -113,23 +110,24 @@ class FMEE_Stack_Designer:
 
 # --- UNIT TEST / BUILD CONFIGURATION ---
 if __name__ == "__main__":
+    # Initialize the designer with the preferred desiccant
     designer = FMEE_Stack_Designer("LiCl")
     
     # Run simulation with design set-points
     results = designer.design_stack(
         m_dot_w_target=0.2,   # 0.2 g/s moisture removal
-        air_cfm=100,          # 100 CFM process air
+        air_cfm=50,          # 100 CFM process air
         T_air_in=30,          # 30°C ambient
         RH_air_in=0.7,        # 70% Humidity
         T_sol_in=18,          # Desiccant cooled to 18°C by Heat Pump
         X_sol=0.35,           # 35% LiCl concentration
-        L_plate=0.20,         # 20cm Length (Flow depth)
-        W_plate=0.15,         # 15cm Width (Face)
-        h_gap_air=0.003,      # 3mm Air gap
-        h_gap_liq=0.002       # 2mm Liquid gap
+        L_plate=0.12731,         # 20cm Length (Flow depth)
+        W_plate=0.0916,         # 15cm Width (Face)
+        h_gap_air=0.004,      # 4mm Air gap (Membrane to Membrane)
+        h_gap_liq=0.003       # 3mm Liquid gap
     )
 
-    # Formal Output
+    # Formal Output for Project Review
     print("="*40)
     print("FMEE PROTOTYPE DESIGN SUMMARY")
     print("="*40)
