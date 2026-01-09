@@ -21,7 +21,7 @@ class FMEE_Stack_Designer:
         return Psat_water * activity
 
     def design_stack(self, m_dot_w_target, air_cfm, T_air_in, RH_air_in, T_sol_in, X_sol, 
-                     L_plate=0.25, W_plate=0.20, h_gap_air=0.003, h_gap_liq=0.002):
+                     L_plate=0.20, W_plate=0.15, h_gap_air=0.003, h_gap_liq=0.002):
         
         # 1. Calculate Required Area (Physics)
         V_air_m3s = air_cfm * 0.0004719
@@ -76,8 +76,8 @@ results = designer.design_stack(
     RH_air_in=0.7, 
     T_sol_in=18, 
     X_sol=0.35,
-    L_plate=0.25,  # 25cm Deep (Air flow direction)
-    W_plate=0.20,  # 20cm Wide
+    L_plate=0.22,  # 20cm Deep (Air flow direction)
+    W_plate=0.15,  # 15cm Wide
     h_gap_air=0.003,
     h_gap_liq=0.002
 )
