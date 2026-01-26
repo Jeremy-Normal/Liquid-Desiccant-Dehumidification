@@ -70,7 +70,7 @@ class FMEE_Stack_Designer:
 
         # --- 3. STACK GEOMETRY LOGIC ---
         # Area per air channel = 2 membrane faces (Top and Bottom)
-        area_per_air_channel = 2 * (L_plate * W_plate)
+        area_per_air_channel = 2 * 0.0105357146 #(L_plate * W_plate)
         num_air_channels = math.ceil(total_area_req / area_per_air_channel)
         
         num_liquid_channels = num_air_channels + 1
